@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>旋转数字球-抽奖-By-lhh</title>
+    <style>
+        :root{
+            --bg: #0c1220;
+            --panel: #0e1628cc;
+            --accent: #3ea6ff;
+            --hue: 208; /* 普通数字主色相（蓝青） */
+            --perspective: 900px;
+            --fontBase: clamp(12px, 2.8vw, 18px);
+            --sphereShadow: 0 20px 60px rgba(0,0,0,.45), inset 0 0 60px rgba(255,255,255,.03);
+        }
+
+        * { box-sizing: border-box; }
+        html, body {
+            height: 100%;
+            margin: 0;
+            background: radial-gradient(1200px 60% at 50% 0%, #13223d 0%, var(--bg) 55%);
+            color: #e6f1ff;
+            font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "PingFang SC", "Microsoft Yahei", "Noto Sans CJK SC", sans-serif;
+        }
+
+        .app {
+            min-height: 100%;
+            display: grid;
+            grid-template-rows: auto 1fr auto;
+            gap: 16px;
+            align-items: center;
+            justify-items: center;
+            padding: 16px;
+        }
+
+        .title {
+            margin: 4px 0 0;
+            font-weight: 700;
+            letter-spacing: .5px;
+            font-size: clamp(16px, 4.5vw, 22px);
+            color: #dff0ff;
+            text-shadow: 0 2px 12px rgba(62,166,255,.35);
+            user-select: none;
+        }
+
+        .stage {
+            position: relative;
+            width: min(92vw, 720px);
+            aspect-ratio: 1/1;
+            perspective: var(--perspective);
+            perspective-origin: 50% 50%;
+            display: grid;
+            place-items: center;
+            border-radius: 18px;
+            background: linear-gradient(185deg, var(--panel), transparent 60%);
+            box-shadow: var(--sphereShadow);
+            overflow: hidden;
+            touch-action: none; /* 改善触控拖拽 */
+        }
+
+        .sphere {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transform-style: preserve-3d;
+            contain: strict;
+        }
+
+        .dot {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform-style: preserve-3d;
+            transform: translate(-50%, -50%);
+            font-weight: 700;
+            font-size: var(--fontBase);
+            letter-spacing: .2px;
+            will-change: transform, color, opacity, filter;
+            user-select: none;
+            pointer-events: none;
+            text-shadow:
+                    0 0 0 rgba(0,0,0,0),
+                    0 6px 16px rgba(0,0,0,.25);
+            transition: filter .2s ease;
+        }
+
+        .dot.selected {
+            filter: drop-shadow(0 0 10px rgba(62,166,255,.85))
+            drop-shadow(0 0 22px rgba(62,166,255,.45));
+        }
+
+        .controls {
+            display: grid;
+            grid-auto-flow: column;
+            gap: 12px;
+            align-items: center;
+            justify-content: center;
+            padding: 8px 0 4px;
+            width: min(92vw, 720px);
+        }
+
+        .btn {
+            appearance: none;
+            border: none;
+            padding: 12px 18px;
+            border-radius: 12px;
+            font-weight: 800;
+            font-size: clamp(14px, 4.2vw, 16px);
+            letter-spacing: 1px;
+            color: #0a1220;
+            background: linear-gradient(180deg, #5ec1ff, #2d9bff);
+            box-shadow:
+                    0 6px 18px rgba(46,158,255,.45),
+                    inset 0 -4px 10px rgba(0,0,0,.2);
+            cursor: pointer;
+            transition: transform .08s ease, filter .2s ease, opacity .2s ease;
+            will-change: transform, filter, opacity;
+        }
+        .btn:hover { filter: brightness(1.05) contrast(1.02); }
+        .btn:active { transform: translateY(1px) scale(.995); }
+        .btn:disabled {
+            filter: grayscale(.25) brightness(.85);
+            opacity: .8;
+            cursor: not-allowed;
+        }
+
+        .result {
+            min-width: 8ch;
+            text-align: left;
+            font-weight: 700;
+            color: #bfe3ff;
+            font-size: clamp(13px, 3.8vw, 16px);
+            text-shadow: 0 1px 8px rgba(62,166,255,.25);
+        }
+
+        .hint {
+            margin-top: -6px;
+            opacity: .7;
+            font-size: clamp(11px, 3.2vw, 13px);
+            user-select: none;
+            text-align: center;
+            max-width: 92vw;
+        }
+
+        /* 播放音乐按钮外观 */
+        #playButton {
+            appearance: none;
+            border: none;
+            padding: 10px 14px;
+            border-radius: 10px;
+            font-weight: 800;
+            letter-spacing: .5px;
+            color: #0a1220;
+            background: linear-gradient(180deg, #ffd45e, #ffb22d);
+            box-shadow: 0 6px 18px rgba(255,178,45,.35), inset 0 -4px 10px rgba(0,0,0,.2);
+            cursor: pointer;
+        }
+        #playButton.playing {
+            background: linear-gradient(180deg, #9ee58a, #52d14e);
+            box-shadow: 0 6px 18px rgba(82,209,78,.35), inset 0 -4px 10px rgba(0,0,0,.2);
+        }
+    </style>
+</head>
+<body>
+
+<main class="app">
+    <audio id="backgroundMusic" loop preload="auto">
+        <source src="Ringed Genesis.mp3" type="audio/mpeg">
+        您的浏览器不支持 audio 标签。
+    </audio>
+    <h1 class="title">旋转数字球-抽奖  by lhh</h1>
+    <h2 class="title">(supported by chatGPT-5)</h2>
+    <div class="hint">点击“抽奖”随机抽取</div>
+    <button id="playButton" type="button">播放音乐</button>
+    <section class="stage" id="stage">
+        <div class="sphere" id="sphere"></div>
+    </section>
+
+    <section class="controls">
+        <button class="btn" id="drawBtn" type="button" disabled>抽 奖</button>
+        <div class="result" id="result">正在加载名单…</div>
+    </section>
+</main>
+
+<script>
+    (() => {
+        // ========== 名单与回退 ==========
+        const FALLBACK_COUNT = 90; // 加载名单失败时回退为 1-90
+        let NAMES = [];            // 名单（字符串数组）
+        let COUNT = 0;             // 当前元素数量（与 NAMES.length 一致）
+
+        async function loadNames() {
+            // 从同目录 input.txt 读取，每行一个名字，忽略空行与以 # 开头的注释
+            try {
+                const resp = await fetch('input.txt', { cache: 'no-store' });
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                const text = await resp.text();
+                const lines = text.split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith('#'));
+                if (lines.length > 0) {
+                    NAMES = lines;
+                    COUNT = NAMES.length;
+                    console.info(`已加载名单 ${COUNT} 人`);
+                    return;
+                }
+                console.warn('input.txt 内容为空，使用数字回退。');
+            } catch (e) {
+                console.warn('加载 input.txt 失败：', e);
+            }
+            // 回退：1..FALLBACK_COUNT
+            NAMES = Array.from({ length: FALLBACK_COUNT }, (_, i) => String(i + 1));
+            COUNT = NAMES.length;
+        }
+
+        // ========== 场景配置 ==========
+        // 自动旋转（慢速）
+        const SPEED_SLOW_X = 0.00010;      // 弧度/毫秒
+        const SPEED_SLOW_Y = 0.00018;
+        // 动画与外观
+        const DRAW_DURATION = 1800;        // 抽奖旋转时长（毫秒）
+        const HOLD_MS = 3000;              // 居中后静止时长（毫秒）
+        const HUE_NORMAL = 208;            // 普通标签色相（蓝青）
+        const SAT_NORMAL = 85;
+        const HUE_WON = 46;                // 抽中过的标签色相（金色）
+        const SAT_WON = 95;
+        const LIGHT_NEAR = 90;             // 最近处亮度
+        const LIGHT_FAR  = 28;             // 最远处亮度
+        const OPACITY_NEAR = 1.0;
+        const OPACITY_FAR  = 0.45;
+
+        // DOM
+        const stage = document.getElementById('stage');
+        const sphereEl = document.getElementById('sphere');
+        const drawBtn = document.getElementById('drawBtn');
+        const resultEl = document.getElementById('result');
+
+        // 音乐
+        const backgroundMusic = document.getElementById('backgroundMusic');
+        const playButton = document.getElementById('playButton');
+        let hasUserInteracted = false;
+        let isPlaying = false;
+
+        // 语音播报配置
+        const enableTTS = true;            // 是否启用语音播报
+        const duckVolume = 0.30;           // 播报期间音乐压低到的音量
+        const ttsRate = 1.0;               // 语速
+        const ttsPitch = 1.0;              // 音调
+        let cachedVoices = [];
+        let zhVoice = null;
+
+        // 运行状态
+        let radius = 200;
+        let vectors = [];
+        let dots = [];
+        let rotX = 0, rotY = 0;
+        let lastTime = performance.now();
+        let tween = null;                  // {fromX, fromY, toX, toY, t0, dur}
+        let autoRotate = true;
+        let holding = false;
+        let holdUntil = 0;
+        let selectedIndex = -1;
+        const wonSet = new Set();          // 已抽中过的索引集合
+
+        const rand = Math.random;
+        const TWO_PI = Math.PI * 2;
+
+        function easeInOutCubic(t) {
+            return t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2;
+        }
+
+        function nearestAngle(target, current) {
+            return target + TWO_PI * Math.round((current - target) / TWO_PI);
+        }
+
+        function setPerspectiveBySize() {
+            const w = stage.clientWidth;
+            const persp = Math.max(600, Math.min(1400, w * 1.2));
+            stage.style.setProperty('--perspective', `${persp}px`);
+        }
+
+        function computeRadius() {
+            const w = stage.clientWidth;
+            const h = stage.clientHeight;
+            radius = Math.floor(Math.min(w, h) * 0.38);
+        }
+
+        function buildVectors() {
+            vectors = new Array(COUNT);
+            const offset = 2 / COUNT;
+            const increment = Math.PI * (3 - Math.sqrt(5)); // 黄金角
+            for (let i = 0; i < COUNT; i++) {
+                const y = ((i * offset) - 1) + (offset / 2);
+                const r = Math.sqrt(1 - y * y);
+                const phi = i * increment;
+                const x = Math.cos(phi) * r;
+                const z = Math.sin(phi) * r;
+                vectors[i] = { x, y, z };
+            }
+        }
+
+        function buildDots() {
+            sphereEl.innerHTML = '';
+            dots = new Array(COUNT);
+            for (let i = 0; i < COUNT; i++) {
+                const el = document.createElement('div');
+                el.className = 'dot';
+                el.textContent = NAMES[i]; // 显示人名
+                el.style.transform = 'translate(-50%, -50%) translate3d(0,0,0)';
+                el.style.color = `hsl(${HUE_NORMAL} ${SAT_NORMAL}% 60%)`;
+                sphereEl.appendChild(el);
+                dots[i] = el;
+            }
+        }
+
+        function updateDotTransform(i, px, py, pz) {
+            dots[i].style.transform =
+                `translate(-50%, -50%) translate3d(${px}px, ${py}px, ${pz}px)`;
+        }
+
+        function updateDotAppearance(i, nz) {
+            // nz ∈ [-1,1]，越大越靠近观察者
+            const t = (nz + 1) / 2; // [0,1]
+            const isWon = wonSet.has(i);
+            const hue = isWon ? HUE_WON : HUE_NORMAL;
+            const sat = isWon ? SAT_WON : SAT_NORMAL;
+            const L = LIGHT_FAR + (LIGHT_NEAR - LIGHT_FAR) * t;
+            const A = OPACITY_FAR + (OPACITY_NEAR - OPACITY_FAR) * t;
+            dots[i].style.color = `hsl(${hue} ${sat}% ${L}%)`;
+            dots[i].style.opacity = A.toFixed(3);
+            dots[i].style.zIndex = String(1000 + Math.round(t * 1000));
+        }
+
+        function renderFrame(dt) {
+            // 旋转状态机：tween -> holding -> autoRotate
+            if (tween) {
+                const now = performance.now();
+                const t = Math.min(1, (now - tween.t0) / tween.dur);
+                const k = easeInOutCubic(t);
+                rotX = tween.fromX + (tween.toX - tween.fromX) * k;
+                rotY = tween.fromY + (tween.toY - tween.fromY) * k;
+                if (t >= 1) {
+                    tween = null;
+                    holding = true;
+                    holdUntil = performance.now() + HOLD_MS;
+                    // 进入停留阶段时播报选中人名
+                    if (selectedIndex >= 0) {
+                        speakText(NAMES[selectedIndex]);
+                    }
+                }
+            } else if (holding) {
+                if (performance.now() >= holdUntil) {
+                    holding = false;
+                    autoRotate = true;       // 恢复慢速旋转
+                    drawBtn.disabled = false;
+                    // 取消临时选中光晕，但颜色保留（wonSet驱动）
+                    if (selectedIndex >= 0) dots[selectedIndex].classList.remove('selected');
+                    selectedIndex = -1;
+                }
+            } else if (autoRotate) {
+                rotX += SPEED_SLOW_X * dt;
+                rotY += SPEED_SLOW_Y * dt;
+            }
+
+            // 预先计算三角函数
+            const cx = Math.cos(rotX), sx = Math.sin(rotX);
+            const cy = Math.cos(rotY), sy = Math.sin(rotY);
+
+            // 更新每个点
+            for (let i = 0; i < COUNT; i++) {
+                const v = vectors[i];
+
+                // 绕X
+                const x1 = v.x;
+                const y1 = v.y * cx - v.z * sx;
+                const z1 = v.y * sx + v.z * cx;
+                // 绕Y
+                const x2 = x1 * cy + z1 * sy;
+                const y2 = y1;
+                const z2 = -x1 * sy + z1 * cy;
+
+                const px = x2 * radius;
+                const py = y2 * radius;
+                const pz = z2 * radius;
+
+                updateDotTransform(i, px, py, pz);
+                updateDotAppearance(i, z2);
+            }
+        }
+
+        function animate() {
+            const now = performance.now();
+            const dt = now - lastTime;
+            lastTime = now;
+            renderFrame(dt);
+            requestAnimationFrame(animate);
+        }
+
+        function resize() {
+            setPerspectiveBySize();
+            computeRadius();
+            lastTime = performance.now();
+        }
+
+        function clearSelectedGlow() {
+            if (selectedIndex >= 0) {
+                dots[selectedIndex].classList.remove('selected');
+            }
+            selectedIndex = -1;
+        }
+
+        function draw() {
+            if (tween || holding || COUNT === 0) return; // 忙中或无数据，忽略
+            clearSelectedGlow();
+            drawBtn.disabled = true;
+            autoRotate = false;
+
+            // 随机选择一个索引
+            const idx = Math.floor(rand() * COUNT);
+            selectedIndex = idx;
+
+            // 将之标记为“已中奖”（永久变色）
+            wonSet.add(idx);
+            // 立即高亮选中项
+            dots[idx].classList.add('selected');
+            resultEl.textContent = `抽中：${NAMES[idx]}`;
+
+            // 计算旋转目标：让该向量指向正z轴（先绕X，再绕Y）
+            const v = vectors[idx];
+            const targetX = Math.atan2(v.y, v.z);
+            const targetY = -Math.atan2(v.x, Math.hypot(v.y, v.z));
+
+            const toX = nearestAngle(targetX, rotX);
+            const toY = nearestAngle(targetY, rotY);
+
+            tween = {
+                fromX: rotX,
+                fromY: rotY,
+                toX,
+                toY,
+                t0: performance.now(),
+                dur: DRAW_DURATION
+            };
+        }
+
+        // ========= 语音播报（中文） =========
+        // 数字转中文（为回退模式准备：若抽到“12”，播成“十二”）
+        function numberToChinese(n) {
+            const num = ['零','一','二','三','四','五','六','七','八','九'];
+            if (n <= 10) return n === 10 ? '十' : num[n];
+            if (n < 20) return '十' + num[n % 10];
+            const tens = Math.floor(n / 10);
+            const units = n % 10;
+            const tensPart = num[tens] + '十';
+            return units === 0 ? tensPart : tensPart + num[units];
+        }
+        function textForTTS(s) {
+            // 如果是纯数字，读中文数词；否则按原文播报（中文人名）
+            if (/^\d+$/.test(s)) {
+                const n = parseInt(s, 10);
+                if (n >= 0 && n <= 99) return numberToChinese(n);
+                return s; // 超出简单规则的直接读原文
+            }
+            return s;
+        }
+
+        function pickZhVoice() {
+            cachedVoices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+            zhVoice = null;
+            if (!cachedVoices || cachedVoices.length === 0) return;
+            const prefers = ['zh-CN', 'zh_CN', 'cmn-Hans-CN', 'zh'];
+            for (const pref of prefers) {
+                const v = cachedVoices.find(v => (v.lang || '').toLowerCase().includes(pref.toLowerCase()));
+                if (v) { zhVoice = v; break; }
+            }
+        }
+        if ('speechSynthesis' in window) {
+            pickZhVoice();
+            window.speechSynthesis.onvoiceschanged = () => pickZhVoice();
+        }
+
+        function speakText(s) {
+            if (!enableTTS || !('speechSynthesis' in window)) return;
+            const text = textForTTS(s);
+
+            // 压低背景音乐音量
+            const originalVolume = backgroundMusic.volume;
+            try { backgroundMusic.volume = Math.min(backgroundMusic.volume, duckVolume); } catch (_) {}
+
+            const utt = new SpeechSynthesisUtterance(text);
+            utt.lang = 'zh-CN';
+            if (zhVoice) utt.voice = zhVoice;
+            utt.rate = ttsRate;
+            utt.pitch = ttsPitch;
+
+            utt.onend = utt.onerror = () => {
+                try { backgroundMusic.volume = originalVolume; } catch (_) {}
+            };
+
+            window.speechSynthesis.cancel(); // 清空队列，避免堆积
+            window.speechSynthesis.speak(utt);
+        }
+        // ========= 语音播报结束 =========
+
+        // 音频控制（音乐）
+        function setupAudioControls() {
+            // 播放/暂停按钮
+            playButton.addEventListener('click', () => {
+                if (isPlaying) {
+                    backgroundMusic.pause();
+                } else {
+                    backgroundMusic.play().catch(error => {
+                        console.error('播放失败:', error);
+                    });
+                }
+            });
+
+            // 首次用户交互后尝试自动播放（符合浏览器策略）
+            function playFirstTime() {
+                if (!hasUserInteracted) {
+                    backgroundMusic.play().catch(error => {
+                        console.error('播放失败 (通过用户交互):', error);
+                    });
+                    hasUserInteracted = true;
+                }
+                document.removeEventListener('click', playFirstTime);
+                document.removeEventListener('touchstart', playFirstTime);
+            }
+            document.addEventListener('click', playFirstTime);
+            document.addEventListener('touchstart', playFirstTime, { passive: true });
+
+            // 音频事件：统一管理按钮文字和状态
+            backgroundMusic.addEventListener('error', () => {
+                console.error('音频播放错误 code:', backgroundMusic.error?.code);
+            });
+
+            backgroundMusic.addEventListener('play', () => {
+                playButton.textContent = '暂停音乐';
+                playButton.classList.add('playing');
+                isPlaying = true;
+            });
+
+            backgroundMusic.addEventListener('pause', () => {
+                playButton.textContent = '播放音乐';
+                playButton.classList.remove('playing');
+                isPlaying = false;
+            });
+        }
+
+        // 拖拽旋转（在 holding 或 tween 时忽略）
+        function enableDragRotate() {
+            let dragging = false;
+            let lastX = 0, lastY = 0;
+            let vx = 0, vy = 0;
+            let lastStamp = 0;
+
+            const onDown = (e) => {
+                if (tween || holding) return; // 动画或静止期间禁止操作
+                dragging = true;
+                autoRotate = false;
+                clearSelectedGlow();
+                const pt = getPoint(e);
+                lastX = pt.x; lastY = pt.y;
+                lastStamp = performance.now();
+                vx = vy = 0;
+            };
+
+            const onMove = (e) => {
+                if (!dragging || tween || holding) return;
+                const pt = getPoint(e);
+                const dx = pt.x - lastX;
+                const dy = pt.y - lastY;
+
+                const w = stage.clientWidth;
+                const sens = 2 * Math.PI / Math.max(300, w);
+                rotY += dx * sens;
+                rotX += dy * sens;
+
+                const now = performance.now();
+                const dt = Math.max(1, now - lastStamp);
+                vx = dx / dt;
+                vy = dy / dt;
+                lastStamp = now;
+                lastX = pt.x; lastY = pt.y;
+            };
+
+            const onUp = () => {
+                if (!dragging) return;
+                dragging = false;
+                if (tween || holding) return;
+                // 简单惯性
+                let vx0 = vx, vy0 = vy;
+                const w = stage.clientWidth;
+                const sens = 2 * Math.PI / Math.max(300, w);
+                const decay = 0.94;
+
+                function inertia() {
+                    if (tween || holding) return;
+                    vx0 *= decay;
+                    vy0 *= decay;
+                    rotY += vx0 * sens * 16; // ~ 每帧16ms
+                    rotX += vy0 * sens * 16;
+                    if (Math.hypot(vx0, vy0) > 0.003) {
+                        requestAnimationFrame(inertia);
+                    } else {
+                        autoRotate = true; // 回归慢速自动旋转
+                    }
+                }
+                requestAnimationFrame(inertia);
+            };
+
+            function getPoint(e) {
+                if (e.touches && e.touches[0]) {
+                    return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                }
+                return { x: e.clientX, y: e.clientY };
+            }
+
+            stage.addEventListener('mousedown', onDown);
+            stage.addEventListener('mousemove', onMove);
+            window.addEventListener('mouseup', onUp);
+
+            stage.addEventListener('touchstart', onDown, { passive: true });
+            stage.addEventListener('touchmove', onMove, { passive: true });
+            window.addEventListener('touchend', onUp);
+            window.addEventListener('touchcancel', onUp);
+        }
+
+        async function init() {
+            // 先加载名单
+            await loadNames();
+
+            // 构建球体
+            buildVectors();
+            buildDots();
+            resize();
+            lastTime = performance.now();
+            requestAnimationFrame(animate);
+
+            // UI 状态
+            if (COUNT > 0) {
+                drawBtn.disabled = false;
+                resultEl.textContent = `已加载 ${COUNT} 项，点击“抽奖”开始`;
+            } else {
+                drawBtn.disabled = true;
+                resultEl.textContent = '名单为空，无法抽奖';
+            }
+
+            window.addEventListener('resize', resize, { passive: true });
+            drawBtn.addEventListener('click', draw);
+
+            enableDragRotate();
+            setupAudioControls(); // 设置音频控制
+        }
+
+        init();
+    })();
+</script>
+</body>
+</html>
